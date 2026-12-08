@@ -15,6 +15,17 @@ const toEn = (value: string) =>
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
     .replace(/\D/g, "");
 
+const normalizePhone = (value: string) => {
+  let digits = toEn(value);
+
+  if (digits.startsWith("0098")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("98")) digits = `0${digits.slice(2)}`;
+
+  return digits.slice(0, 11);
+};
+
+const toInternational = (phone: string) => `+98${phone.slice(1)}`;
+
 const isValidNationalCode = (code: string) => {
   if (!/^\d{10}$/.test(code)) return false;
   if (/^(\d)\1{9}$/.test(code)) return false;
@@ -45,9 +56,26 @@ export default function DetailsPage() {
   const [phone, setPhone] = useState("");
   const [nationalCode, setNationalCode] = useState("");
   const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(""));
-  const [seconds, setSeconds] = useState(RESEND_SECONDS);
+  const [seconds, setSeconds] = useState(0);
 
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
+
+  const phoneValid = /^09\d{9}$/.test(phone);
+  const nationalCodeValid = isValidNationalCode(nationalCode);
+  const nationalCodeError =
+    nationalCode.length === 10 && !nationalCodeValid;
+
+  const infoValid = name.trim().length > 1 && phoneValid && nationalCodeValid;
+
+  useEffect(() => {
+    if (infoValid) {
+      setSeconds(RESEND_SECONDS);
+      inputs.current[0]?.focus();
+    } else {
+      setSeconds(0);
+      setCode(Array(CODE_LENGTH).fill(""));
+    }
+  }, [infoValid]);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -97,19 +125,6 @@ export default function DetailsPage() {
     setSeconds(RESEND_SECONDS);
     inputs.current[0]?.focus();
   };
-
-  const phoneValid = /^09\d{9}$/.test(phone);
-  const nationalCodeValid = isValidNationalCode(nationalCode);
-  const nationalCodeError =
-    nationalCode.length === 10 && !nationalCodeValid;
-
-  const codeValid = code.every(Boolean);
-
-  const canSubmit =
-    name.trim().length > 1 &&
-    phoneValid &&
-    nationalCodeValid &&
-    codeValid;
 
   return (
     <div
@@ -197,9 +212,7 @@ export default function DetailsPage() {
                 autoComplete="tel"
                 dir="ltr"
                 value={phone}
-                onChange={(e) =>
-                  setPhone(toEn(e.target.value).slice(0, 11))
-                }
+                onChange={(e) => setPhone(normalizePhone(e.target.value))}
                 placeholder="0912 000 0000"
                 className={`${inputClass} border-slate-300 focus:border-[#0b6e75] focus:ring-[#0b6e75]/20`}
               />
@@ -240,13 +253,19 @@ export default function DetailsPage() {
             </div>
           </section>
 
-          <section className="mx-auto mt-5 max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-center sm:mt-8 sm:p-6">
+          <section
+            className={`mx-auto mt-5 max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-center transition-opacity sm:mt-8 sm:p-6 ${
+              infoValid ? "opacity-100" : "opacity-60"
+            }`}
+          >
             <h2 className="text-base font-bold text-slate-900">
               کد تأیید پیامکی
             </h2>
 
             <p className="mt-1.5 text-xs text-slate-500 sm:text-sm">
-              کد {toFa(CODE_LENGTH)} رقمی برای شماره شما ارسال شد
+              {infoValid
+                ? `کد ${toFa(CODE_LENGTH)} رقمی برای شماره شما ارسال شد`
+                : "پس از تکمیل مشخصات، کد تأیید برای شما ارسال می‌شود"}
             </p>
 
             <div className="mt-5 flex justify-center gap-3" dir="ltr">
@@ -261,19 +280,20 @@ export default function DetailsPage() {
                   autoComplete={index === 0 ? "one-time-code" : "off"}
                   maxLength={CODE_LENGTH}
                   value={digit}
+                  disabled={!infoValid}
                   onChange={(e) =>
                     handleCodeChange(index, e.target.value)
                   }
                   onKeyDown={(e) => handleKeyDown(index, e)}
                   onFocus={(e) => e.target.select()}
                   aria-label={`رقم ${toFa(index + 1)}`}
-                  className="size-[54px] rounded-xl border border-slate-300 bg-white text-center text-xl font-bold text-slate-900 outline-none transition focus:border-[#0b6e75] focus:ring-2 focus:ring-[#0b6e75]/20 sm:size-[60px] sm:text-2xl"
+                  className="size-[54px] rounded-xl border border-slate-300 bg-white text-center text-xl font-bold text-slate-900 outline-none transition focus:border-[#0b6e75] focus:ring-2 focus:ring-[#0b6e75]/20 disabled:cursor-not-allowed disabled:bg-slate-50 sm:size-[60px] sm:text-2xl"
                 />
               ))}
             </div>
 
             <div className="mt-4 text-sm text-slate-500">
-              {seconds > 0 ? (
+              {!infoValid ? null : seconds > 0 ? (
                 <p>ارسال مجدد کد تا {formattedTimer}</p>
               ) : (
                 <button
@@ -293,7 +313,7 @@ export default function DetailsPage() {
         <div className="mx-auto flex max-w-[1096px] p-4 sm:justify-end">
           <button
             type="button"
-            disabled={!canSubmit}
+            disabled={!infoValid}
             className="h-[52px] w-full rounded-2xl bg-[#0b6e75] text-base font-bold text-white transition hover:bg-[#095a60] disabled:cursor-not-allowed disabled:opacity-50 sm:w-60"
           >
             ثبت نوبت

@@ -1,7 +1,7 @@
 "use client";
-
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+
 
 const toFa = (value: string | number) =>
   String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
@@ -150,6 +150,10 @@ export default function SelectTimePage() {
       <footer className="sticky bottom-0 border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1096px] p-4 sm:justify-end">
           <button
+          onClick={()=>{
+            router.push('/EnterCode')
+            
+          }}
             type="button"
             disabled={!time}
             className="h-[52px] w-full rounded-2xl bg-[#0b6e75] text-base font-bold text-white transition hover:bg-[#095a60] disabled:cursor-not-allowed disabled:opacity-50 sm:w-60"
